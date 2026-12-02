@@ -47,7 +47,7 @@ export default function Sidebar() {
           </svg>
         </div>
         <div>
-          <span style={{ fontFamily: 'var(--ff-d)', fontSize: 16, color: '#fff', fontWeight: 700, display: 'block' }}>GraveLocator</span>
+          <span style={{ fontFamily: 'var(--ff-d)', fontSize: 16, color: '#fff', fontWeight: 700, display: 'block' }}>Grave Lot Reservation</span>
           <small style={{ fontSize: 10, color: 'rgba(255,255,255,.5)' }}>{PARK.address} · Admin</small>
         </div>
       </div>

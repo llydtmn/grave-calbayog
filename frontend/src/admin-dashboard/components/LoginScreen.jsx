@@ -74,7 +74,7 @@ export default function LoginScreen() {
               </svg>
             </div>
             <h1 style={{ fontFamily: 'var(--ff-d)', fontSize: 22, color: '#fff', fontWeight: 700 }}>
-              GraveLocator
+              Grave Lot Reservation
             </h1>
           </div>
           <p style={{ fontSize: 28, fontFamily: 'var(--ff-d)', color: '#fff', lineHeight: 1.35, marginBottom: 16 }}>

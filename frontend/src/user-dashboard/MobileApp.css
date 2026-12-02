@@ -699,6 +699,26 @@ textarea.inp { resize: none; }
   border-radius: 6px;
 }
 
+/* ── Block lot map (lots drawn on the real map) ───────────────────────────── */
+/* ── Block plan (official spreadsheet-style lot sheet, pan + zoom) ─────────── */
+.bp { position: relative; flex: 1; min-height: 0; display: flex; }
+.bp .mv-vp { background: #F4F4F2; }
+.bp-cell { cursor: pointer; }
+.bp-cell:hover .bp-hit { fill: rgba(255,255,255,.28); stroke: #0C4A6E; stroke-width: 1.4; }
+.bp-legend {
+  position: absolute; left: 10px; bottom: 10px; z-index: 5;
+  background: rgba(255,255,255,.96); border: 1px solid var(--lgray);
+  border-radius: 8px; padding: 8px 10px; box-shadow: 0 2px 10px rgba(0,0,0,.18);
+}
+.bp-legend-title { margin: 0 0 4px; font-size: 11px; font-weight: 800; color: var(--charcoal); font-family: var(--ff-b); }
+.bp-legend-row { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--slate); font-family: var(--ff-b); line-height: 1.6; }
+.bp-legend-swatch {
+  width: 12px; height: 12px; border-radius: 3px; border: 1px solid; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 9px; font-weight: 800; color: #5A3A1A; line-height: 1;
+}
+.bp-legend-swatch-off { background-image: linear-gradient(45deg, transparent 44%, #8B9EA0 44%, #8B9EA0 56%, transparent 56%); }
+
 /* ── Empty (block without a digitized grid) ───────────────────────────────── */
 .lg-empty {
   flex: 1; display: flex; flex-direction: column; align-items: center;
@@ -801,6 +821,54 @@ textarea.inp { resize: none; }
 }
 .mv-btn:active { transform: scale(.92); background: var(--pgreen); }
 .mv-btn-fit { color: var(--sage); }
+.mv-ctrls-sb { right: 30px; }
+
+/* Mini map: whole-block overview at the top, red frame = part on screen. */
+.mv-mini {
+  position: absolute; top: 8px; right: 12px; z-index: 6;
+  background: rgba(255,255,255,.96); border: 1px solid var(--lgray); border-radius: 8px;
+  padding: 4px; box-shadow: 0 2px 10px rgba(0,0,0,.2);
+}
+.mv-mini-sb { right: 30px; }
+.mv-mini-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 0 2px 3px; font-family: var(--ff-b); font-size: 10px; font-weight: 800; color: var(--charcoal);
+}
+.mv-mini-toggle {
+  width: 16px; height: 16px; padding: 0; border: 1px solid var(--lgray); border-radius: 4px;
+  background: var(--cream); color: var(--forest); font-size: 12px; line-height: 1; cursor: pointer;
+}
+.mv-mini-map {
+  position: relative; overflow: hidden; border-radius: 4px; background: #fff;
+  border: 1px solid #DADDD5; cursor: crosshair; touch-action: none;
+}
+.mv-mini-map > svg { display: block; width: 100%; height: 100%; }
+.mv-mini-view {
+  position: absolute; border: 2px solid #E11D48; background: rgba(225,29,72,.14);
+  border-radius: 2px; pointer-events: none; box-sizing: border-box;
+}
+
+/* Side scrollbar (▲ track ▼) for moving up/down a tall block map. */
+.mv-sb {
+  position: absolute; top: 8px; bottom: 8px; right: 4px; width: 20px; z-index: 6;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.mv-sb-btn {
+  width: 20px; height: 20px; padding: 0; border: 1px solid var(--lgray); border-radius: 6px;
+  background: rgba(255,255,255,.95); color: var(--forest); font-size: 9px; line-height: 1;
+  cursor: pointer; box-shadow: 0 1px 6px rgba(12,74,110,.18);
+}
+.mv-sb-btn:disabled { opacity: .4; cursor: default; }
+.mv-sb-track {
+  position: relative; flex: 1; width: 10px; border-radius: 999px;
+  background: rgba(12,74,110,.14); cursor: pointer; touch-action: none;
+}
+.mv-sb-thumb {
+  position: absolute; left: 0; right: 0; border-radius: 999px;
+  background: var(--forest); opacity: .8; cursor: grab; touch-action: none;
+}
+.mv-sb-thumb:active { cursor: grabbing; opacity: 1; }
+.mv-sb-thumb-full { opacity: .25; cursor: default; }
 
 /* ── Native-app feel: no page zoom / text selection / drag / overscroll ───── */
 * { -webkit-tap-highlight-color: transparent; }

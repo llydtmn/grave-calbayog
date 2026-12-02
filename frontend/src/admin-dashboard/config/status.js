@@ -5,9 +5,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const STATUS = {
-  AVAILABLE:      'available',       // white / empty lot
-  SOLD:           'sold',            // tan / beige
-  WITH_INTERMENT: 'with_interment',  // beige + "|" marks (see intermentCount: 0,1,2)
+  AVAILABLE:      'available',       // white — "Vacant Lot"
+  SOLD:           'sold',            // orange
+  WITH_INTERMENT: 'with_interment',  // orange + "I" marks (see intermentCount: 0,1,2)
   RESERVE_LOT:    'reserve_lot',     // gray
   NOT_FOR_SALE:   'not_for_sale',    // blue
   DELINQUENT:     'delinquent',      // red
@@ -18,15 +18,16 @@ export const STATUS = {
 
 // Visual + label metadata per status. `fill` is the cell color, `mark` flags the
 // cell that renders interment tick marks, `pattern` flags the crossed cell.
+// Fills are the exact cell colours of the office's MAP-CONTROL workbook legend.
 export const STATUS_META = {
-  [STATUS.AVAILABLE]:      { label: 'Available',       fill: '#FFFFFF', text: '#2D3748', border: '#C9CFC4', sellable: true  },
-  [STATUS.SOLD]:           { label: 'Sold',            fill: '#D8C6A8', text: '#4A3F2A', border: '#BFAE90', sellable: false },
-  [STATUS.WITH_INTERMENT]: { label: 'With Interment',  fill: '#D8C6A8', text: '#4A3F2A', border: '#BFAE90', sellable: false, mark: true },
-  [STATUS.RESERVE_LOT]:    { label: 'Reserve Lot',     fill: '#9CA3AF', text: '#FFFFFF', border: '#6B7280', sellable: false },
-  [STATUS.NOT_FOR_SALE]:   { label: 'Not For Sale',    fill: '#7FB2D9', text: '#103A56', border: '#5E97C4', sellable: false },
-  [STATUS.DELINQUENT]:     { label: 'Delinquent',      fill: '#DC2626', text: '#FFFFFF', border: '#B91C1C', sellable: false },
-  [STATUS.TREES]:          { label: 'Trees',           fill: '#4CA85A', text: '#FFFFFF', border: '#3B8C49', sellable: false },
-  [STATUS.LAMP_POST]:      { label: 'Lamp Post',       fill: '#F2D024', text: '#5A4A00', border: '#D4B400', sellable: false },
+  [STATUS.AVAILABLE]:      { label: 'Vacant Lot',      fill: '#FFFFFF', text: '#2D3748', border: '#C9CFC4', sellable: true  },
+  [STATUS.SOLD]:           { label: 'Sold Lots',       fill: '#FAC090', text: '#5A3A1A', border: '#D9A06A', sellable: false },
+  [STATUS.WITH_INTERMENT]: { label: 'With Interment',  fill: '#FAC090', text: '#5A3A1A', border: '#D9A06A', sellable: false, mark: true },
+  [STATUS.RESERVE_LOT]:    { label: 'Reserve Lots',    fill: '#7F7F7F', text: '#FFFFFF', border: '#5F5F5F', sellable: false },
+  [STATUS.NOT_FOR_SALE]:   { label: 'Not For Sale',    fill: '#00B0F0', text: '#04354A', border: '#0090C4', sellable: false },
+  [STATUS.DELINQUENT]:     { label: 'Delinquent',      fill: '#FF0000', text: '#FFFFFF', border: '#C00000', sellable: false },
+  [STATUS.TREES]:          { label: 'Trees',           fill: '#00B050', text: '#FFFFFF', border: '#008A3E', sellable: false },
+  [STATUS.LAMP_POST]:      { label: 'Lamp Post',       fill: '#FFFF00', text: '#5A5A00', border: '#D4D400', sellable: false },
   [STATUS.BLOCK_OFF]:      { label: 'Block-Off',       fill: '#EFEBE3', text: '#8B9EA0', border: '#B7BDB2', sellable: false, pattern: true },
 }
 

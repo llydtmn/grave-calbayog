@@ -72,7 +72,13 @@ export const BLOCKS = [
     hotspot: [[48.1, 58.9], [61.8, 62.3], [58.8, 84.1], [46.0, 79.7]],
   },
   {
-    id: 'block-7', coords: [12.062782, 124.60696], name: 'Block 7', lawnName: 'Perpetual Lawn', hasGrid: true, maxLot: 765,
+    // coords re-calibrated against real satellite imagery: the seed value
+    // landed on the residential block next door — this one sits on the
+    // actual memorial-lawn clearing (visible grave markers + diagonal
+    // walkway in satellite imagery). bearing aligns the grid with that
+    // walkway's orientation. Still an estimate — no surveyed per-lot GPS
+    // data exists yet, so exact row-by-row placement isn't guaranteed.
+    id: 'block-7', coords: [12.0629, 124.60742], bearing: 42, name: 'Block 7', lawnName: 'Perpetual Lawn', hasGrid: true, maxLot: 765,
     grid: { cols: 24 },
     classifications: [C.REGULAR],
     label: { x: 41.1, y: 48.3 },

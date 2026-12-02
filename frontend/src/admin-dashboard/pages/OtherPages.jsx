@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react'
-import { useUsers, useMemorialQueue, useBlockOccupancy, useNotifications, useAdminStaff, useSettings, usePaidPayments } from '../hooks'
+import { useUsers, useMemorialQueue, useNotifications, useAdminStaff, useSettings, usePaidPayments, useAllLots, useBlocks, useReservations } from '../hooks'
 import { useAdmin } from '../context/AdminContext'
-import { USER_STATUS_META, MEMORIAL_STATUS, MEMORIAL_STATUS_META } from '../config/adminStatus'
+import { USER_STATUS_META, MEMORIAL_STATUS, MEMORIAL_STATUS_META, RESERVATION_STATUS_META } from '../config/adminStatus'
+import { STATUS, STATUS_META, statusLabel } from '../config/status'
+import { PAYMENT_OPTION_LABEL } from '../config/paymentStatus'
 import { formatDate } from '../utils/date'
 import { peso } from '../utils/format'
 import { plotShort, plotLabel } from '../utils/plot'
@@ -179,10 +181,6 @@ export function MemorialsPage() {
   )
 }
 
-// ── Reports & Analytics ────────────────────────────────────────────────────────
-// Monthly income (from paid payments) + list of paid payments, plus the
-// existing plot-occupancy report. "Export CSV" opens in Excel; "Print / PDF"
-// uses the browser's print dialog (choose "Save as PDF").
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const METHOD_LABEL = { cash: 'Cash', gcash: 'GCash' }
 
@@ -197,8 +195,581 @@ function downloadCsv(filename, rows) {
   URL.revokeObjectURL(url)
 }
 
+// ── Reports & Analytics ────────────────────────────────────────────────────────
+// The reports the park office asked for, as switchable tabs:
+//   • Lot Status Report  — every lot with its status, filterable per block /
+//     status / class / name → "available, occupied and reserved lots per block"
+//   • Occupancy by Block — per-block counts of vacant / occupied / reserved
+//   • Interments         — burial records (who is interred where)
+//   • Reservations       — reservation activity with a date-range filter
+//   • Income & Payments  — monthly income + the paid-payments ledger
+// Every tab has its own dynamic filters and CSV export; Print / PDF prints the
+// active report.
+const REPORT_TABS = [
+  { id: 'inventory',    label: 'Lot Status Report',  blurb: 'Available, occupied, and reserved lots in each block — filter by block, status, and class.' },
+  { id: 'occupancy',    label: 'Occupancy by Block', blurb: 'Per-block breakdown of vacant, occupied, and reserved lots.' },
+  { id: 'interments',   label: 'Interments',         blurb: 'Burial records: who is interred in which lot.' },
+  { id: 'reservations', label: 'Reservations',       blurb: 'Reservation activity filterable by block, status, and date range.' },
+  { id: 'income',       label: 'Income & Payments',  blurb: 'Monthly income and the list of paid payments.' },
+]
+
+// "Occupied" = the lot is taken (sold, or already has a burial).
+const OCCUPIED_STATUSES = new Set([STATUS.SOLD, STATUS.WITH_INTERMENT])
+
+function LotStatusBadge({ status }) {
+  const meta = STATUS_META[status]
+  if (!meta) return <span>—</span>
+  return (
+    <span className="rp-lot-status" style={{ background: meta.fill, color: meta.text, borderColor: meta.border }}>
+      {statusLabel(status)}
+    </span>
+  )
+}
+
+// Print-only report letterhead: park name, report title, generation time and
+// the filters that produced the report. Hidden on screen, shown by @media print.
+function PrintHeader({ title, filters = [] }) {
+  const [generated] = useState(() =>
+    new Date().toLocaleString('en-PH', { dateStyle: 'long', timeStyle: 'short' }))
+  return (
+    <div className="print-header">
+      <div className="ph-top">
+        <div>
+          <p className="ph-park">Calbayog Memorial Park</p>
+          <p className="ph-sub">Calbayog City, Samar · Grave Lot Reservation — Admin Reports</p>
+        </div>
+        <div className="ph-right">
+          <p className="ph-sub">Generated: {generated}</p>
+          <p className="ph-sub">{filters.length ? 'Filtered report' : 'Full report'}</p>
+        </div>
+      </div>
+      <p className="ph-title">{title}</p>
+      {filters.length > 0 && <p className="ph-filters">{filters.join(' · ')}</p>}
+      <hr className="ph-rule" />
+    </div>
+  )
+}
+
+// Print-only signature block at the end of the report.
+function PrintFooter() {
+  return (
+    <div className="print-footer">
+      <p className="ph-cert">— End of report —</p>
+      <div className="ph-sign-row">
+        {['Prepared by', 'Checked / Verified by', 'Noted by'].map((role) => (
+          <div className="ph-sign" key={role}>
+            <div className="ph-line" />
+            <span>{role}</span>
+            <small>Signature over printed name / Date</small>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function ReportLoading({ loading }) {
+  return loading ? <p className="rp-muted">Loading report data…</p> : null
+}
+
 export function ReportsPage() {
-  const { occupancy } = useBlockOccupancy()
+  const [tab, setTab] = useState('inventory')
+  const active = REPORT_TABS.find((t) => t.id === tab)
+  return (
+    <div className="reports-page">
+      <div className="page-header">
+        <div><h2>Reports & Analytics</h2><p>{active.blurb}</p></div>
+        <div className="no-print" style={{ display: 'flex', gap: 10 }}>
+          <button className="btn btn-ghost" onClick={() => window.print()}>Print / PDF</button>
+        </div>
+      </div>
+
+      <div className="pay-tabs no-print" role="tablist">
+        {REPORT_TABS.map((t) => (
+          <button key={t.id} className={`pay-tab${tab === t.id ? ' active' : ''}`} onClick={() => setTab(t.id)}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'inventory'    && <LotStatusReport />}
+      {tab === 'occupancy'    && <OccupancyReport />}
+      {tab === 'interments'   && <IntermentReport />}
+      {tab === 'reservations' && <ReservationsReport />}
+      {tab === 'income'       && <IncomeReport />}
+    </div>
+  )
+}
+
+// ── Lot Status Report ─────────────────────────────────────────────────────────
+// The detailed per-lot inventory: every lot in the park with its status, so the
+// office can answer "which lots are available / occupied / reserved" per block.
+function LotStatusReport() {
+  const { blocks } = useBlocks()
+  const { lots, loading, error, reload } = useAllLots()
+  const [blockId, setBlockId] = useState('all')
+  const [status, setStatus] = useState('all')
+  const [cls, setCls] = useState('all')
+  const [query, setQuery] = useState('')
+
+  const nameOf = (id) => blocks.find((b) => b.id === id)?.name || id
+  const statuses = [...new Set(lots.map((l) => l.status))]
+    .sort((a, b) => (statusLabel(a) || '').localeCompare(statusLabel(b) || ''))
+  const classes = [...new Set(lots.map((l) => l.classification).filter(Boolean))].sort()
+
+  const q = query.trim().toLowerCase()
+  const rows = lots.filter((l) =>
+    (blockId === 'all' || l.blockId === blockId) &&
+    (status === 'all' || l.status === status) &&
+    (cls === 'all' || l.classification === cls) &&
+    (!q ||
+      String(l.lotNo ?? '').includes(q) ||
+      nameOf(l.blockId).toLowerCase().includes(q) ||
+      (l.deceasedNames || []).join(' ').toLowerCase().includes(q))
+  )
+
+  const vacant   = rows.filter((l) => l.status === STATUS.AVAILABLE).length
+  const occupied = rows.filter((l) => OCCUPIED_STATUSES.has(l.status)).length
+  const reserved = rows.filter((l) => l.status === STATUS.RESERVE_LOT).length
+
+  const exportCsv = () => downloadCSV(
+    `gravelocator-lot-status-${blockId}-${status}.csv`,
+    rows,
+    [
+      ['Block', (l) => nameOf(l.blockId)],
+      ['Lot No.', (l) => l.lotNo ?? '—'],
+      ['Class', (l) => l.classification],
+      ['Status', (l) => statusLabel(l.status)],
+      ['Interments', (l) => l.intermentCount || 0],
+      ['Interred', (l) => (l.deceasedNames || []).join('; ')],
+    ],
+  )
+
+  return (
+    <>
+      <div className="card no-print rp-filters">
+        <label>Block
+          <select className="filter-select" value={blockId} onChange={(e) => setBlockId(e.target.value)}>
+            <option value="all">All blocks</option>
+            {blocks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+        </label>
+        <label>Lot status
+          <select className="filter-select" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="all">All statuses</option>
+            {statuses.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
+          </select>
+        </label>
+        <label>Class
+          <select className="filter-select" value={cls} onChange={(e) => setCls(e.target.value)}>
+            <option value="all">All classes</option>
+            {classes.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </label>
+        <input className="filter-input" placeholder="Search lot no., block, or interred name…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <button className="btn btn-ghost btn-sm" onClick={reload}>Refresh</button>
+        <button className="btn btn-primary btn-sm" onClick={exportCsv} disabled={!rows.length}>Export CSV</button>
+      </div>
+
+      {error && <div className="card rp-alert rp-alert-err">Could not load lots: {error.message}</div>}
+
+      <PrintHeader
+        title={`Lot Status Report — ${blockId === 'all' ? 'All Blocks' : nameOf(blockId)}`}
+        filters={[
+          `Block: ${blockId === 'all' ? 'All' : nameOf(blockId)}`,
+          `Status: ${status === 'all' ? 'All' : statusLabel(status)}`,
+          `Class: ${cls === 'all' ? 'All' : cls}`,
+          ...(q ? [`Search: "${query}"`] : []),
+        ]}
+      />
+
+      <div className="rp-stats">
+        <div className="card rp-stat"><span>Matching lots</span><b>{rows.length}</b></div>
+        <div className="card rp-stat"><span>Vacant</span><b>{vacant}</b></div>
+        <div className="card rp-stat"><span>Occupied (sold / interred)</span><b>{occupied}</b></div>
+        <div className="card rp-stat"><span>Reserved</span><b>{reserved}</b></div>
+      </div>
+
+      <div className="card" style={{ marginTop: 18 }}>
+        <div className="flex justify-between items-center mb-16">
+          <p className="chart-title" style={{ marginBottom: 0 }}>
+            Lot Status Report{blockId === 'all' ? ' · All Blocks' : ` · ${nameOf(blockId)}`}
+          </p>
+          <span className="rp-total">{rows.length} lot{rows.length === 1 ? '' : 's'}</span>
+        </div>
+        <ReportLoading loading={loading} />
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Block</th><th>Lot No.</th><th>Class</th><th>Status</th><th style={{ textAlign: 'right' }}>Interments</th><th>Interred</th></tr></thead>
+            <tbody>
+              {!loading && rows.length === 0 && (
+                <tr><td colSpan={6} className="rp-muted" style={{ textAlign: 'center', padding: 24 }}>No lots match these filters.</td></tr>
+              )}
+              {rows.map((l) => (
+                <tr key={l.id}>
+                  <td>{nameOf(l.blockId)}</td>
+                  <td style={{ fontWeight: 700 }}>{l.lotNo ?? '—'}</td>
+                  <td>{l.classification}</td>
+                  <td><LotStatusBadge status={l.status} /></td>
+                  <td style={{ textAlign: 'right' }}>{l.intermentCount || 0}</td>
+                  <td className="rp-muted">{(l.deceasedNames || []).join(', ') || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <PrintFooter />
+    </>
+  )
+}
+
+// ── Occupancy by Block ─────────────────────────────────────────────────────────
+// Per-block counts of vacant / occupied / reserved lots plus the statuses the
+// office tracks (not-for-sale, delinquent, map furniture).
+function OccupancyReport() {
+  const { blocks } = useBlocks()
+  const { lots, loading, error, reload } = useAllLots()
+
+  const groups = blocks.map((b) => {
+    const bl = lots.filter((l) => l.blockId === b.id)
+    const by = (s) => bl.filter((l) => l.status === s).length
+    const vacant = by(STATUS.AVAILABLE)
+    const sold = by(STATUS.SOLD)
+    const inter = by(STATUS.WITH_INTERMENT)
+    const reserved = by(STATUS.RESERVE_LOT)
+    const nfs = by(STATUS.NOT_FOR_SALE)
+    const delinquent = by(STATUS.DELINQUENT)
+    const other = bl.length - vacant - sold - inter - reserved - nfs - delinquent
+    const occupied = sold + inter
+    return {
+      blockId: b.id, name: b.name, lawnName: b.lawnName,
+      total: bl.length, vacant, sold, inter, occupied, reserved, nfs, delinquent, other,
+      rate: bl.length ? occupied / bl.length : 0,
+    }
+  }).filter((g) => g.total > 0)
+
+  const sum = (k) => groups.reduce((s, g) => s + g[k], 0)
+  const totals = {
+    total: sum('total'), vacant: sum('vacant'), occupied: sum('occupied'),
+    reserved: sum('reserved'), nfs: sum('nfs'), delinquent: sum('delinquent'), other: sum('other'),
+  }
+
+  const exportCsv = () => downloadCSV('gravelocator-occupancy-by-block.csv', groups, [
+    ['Block', (g) => g.name],
+    ['Lawn', (g) => g.lawnName || ''],
+    ['Total Lots', (g) => g.total],
+    ['Vacant', (g) => g.vacant],
+    ['Occupied', (g) => g.occupied],
+    ['  · Sold', (g) => g.sold],
+    ['  · With Interment', (g) => g.inter],
+    ['Reserved', (g) => g.reserved],
+    ['Not For Sale', (g) => g.nfs],
+    ['Delinquent', (g) => g.delinquent],
+    ['Other (trees/lamp/block-off)', (g) => g.other],
+    ['Occupancy Rate', (g) => `${Math.round(g.rate * 100)}%`],
+  ])
+
+  return (
+    <>
+      <div className="card no-print rp-filters">
+        <p className="rp-muted" style={{ margin: 0, alignSelf: 'center' }}>
+          Vacant = for sale · Occupied = sold or has a burial · Reserved = held by the office.
+        </p>
+        <button className="btn btn-ghost btn-sm" onClick={reload}>Refresh</button>
+        <button className="btn btn-primary btn-sm" onClick={exportCsv} disabled={!groups.length}>Export CSV</button>
+      </div>
+
+      {error && <div className="card rp-alert rp-alert-err">Could not load lots: {error.message}</div>}
+
+      <PrintHeader
+        title="Lot Occupancy Report — All Blocks"
+        filters={['Scope: All blocks', 'Occupied = Sold + With Interment', 'Reserved = held by the office']}
+      />
+
+      <div className="rp-stats">
+        <div className="card rp-stat"><span>Total digitized lots</span><b>{totals.total}</b></div>
+        <div className="card rp-stat"><span>Vacant</span><b>{totals.vacant}</b></div>
+        <div className="card rp-stat"><span>Occupied</span><b>{totals.occupied}</b></div>
+        <div className="card rp-stat"><span>Reserved</span><b>{totals.reserved}</b></div>
+      </div>
+
+      <div className="card" style={{ marginTop: 18 }}>
+        <p className="chart-title">Occupancy Rate by Block</p>
+        <ReportLoading loading={loading} />
+        <div className="progress-bar-list">
+          {groups.map((g) => (
+            <div key={g.blockId} className="progress-item">
+              <div className="progress-label"><span>{g.name}</span><span style={{ fontWeight: 700, color: 'var(--sage)' }}>{Math.round(g.rate * 100)}% occupied</span></div>
+              <div className="progress-track"><div className="progress-fill" style={{ width: `${Math.round(g.rate * 100)}%` }}/></div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="card" style={{ marginTop: 18 }}>
+        <p className="chart-title">Lot Counts per Block</p>
+        <div className="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Block</th><th style={{ textAlign: 'right' }}>Total</th><th style={{ textAlign: 'right' }}>Vacant</th>
+              <th style={{ textAlign: 'right' }}>Occupied</th><th style={{ textAlign: 'right' }}>Reserved</th>
+              <th style={{ textAlign: 'right' }}>Not For Sale</th><th style={{ textAlign: 'right' }}>Delinquent</th>
+              <th style={{ textAlign: 'right' }}>Other</th><th style={{ textAlign: 'right' }}>Occupancy</th>
+            </tr></thead>
+            <tbody>
+              {groups.map((g) => (
+                <tr key={g.blockId}>
+                  <td style={{ fontWeight: 600 }}>{g.name}</td>
+                  <td style={{ textAlign: 'right' }}>{g.total}</td>
+                  <td style={{ textAlign: 'right' }}>{g.vacant}</td>
+                  <td style={{ textAlign: 'right', fontWeight: 700 }}>{g.occupied}</td>
+                  <td style={{ textAlign: 'right' }}>{g.reserved}</td>
+                  <td style={{ textAlign: 'right' }}>{g.nfs}</td>
+                  <td style={{ textAlign: 'right' }}>{g.delinquent}</td>
+                  <td style={{ textAlign: 'right' }}>{g.other}</td>
+                  <td style={{ textAlign: 'right' }}>{Math.round(g.rate * 100)}%</td>
+                </tr>
+              ))}
+            </tbody>
+            {groups.length > 0 && (
+              <tfoot><tr>
+                <td style={{ fontWeight: 700 }}>All blocks</td>
+                <td style={{ textAlign: 'right', fontWeight: 700 }}>{totals.total}</td>
+                <td style={{ textAlign: 'right', fontWeight: 700 }}>{totals.vacant}</td>
+                <td style={{ textAlign: 'right', fontWeight: 700 }}>{totals.occupied}</td>
+                <td style={{ textAlign: 'right', fontWeight: 700 }}>{totals.reserved}</td>
+                <td style={{ textAlign: 'right', fontWeight: 700 }}>{totals.nfs}</td>
+                <td style={{ textAlign: 'right', fontWeight: 700 }}>{totals.delinquent}</td>
+                <td style={{ textAlign: 'right', fontWeight: 700 }}>{totals.other}</td>
+                <td style={{ textAlign: 'right', fontWeight: 700 }}>{totals.total ? Math.round((totals.occupied / totals.total) * 100) : 0}%</td>
+              </tr></tfoot>
+            )}
+          </table>
+        </div>
+      </div>
+
+      <PrintFooter />
+    </>
+  )
+}
+
+// ── Interments ────────────────────────────────────────────────────────────────
+// Burial records pulled from the lots: which lots have interments, how many
+// burials each holds, and the recorded names of the deceased.
+function IntermentReport() {
+  const { blocks } = useBlocks()
+  const { lots, loading, error, reload } = useAllLots()
+  const [blockId, setBlockId] = useState('all')
+  const [query, setQuery] = useState('')
+
+  const nameOf = (id) => blocks.find((b) => b.id === id)?.name || id
+  const burialLots = lots.filter((l) =>
+    l.status === STATUS.WITH_INTERMENT || (l.intermentCount || 0) > 0 || (l.deceasedNames || []).length > 0)
+
+  const q = query.trim().toLowerCase()
+  const rows = burialLots.filter((l) =>
+    (blockId === 'all' || l.blockId === blockId) &&
+    (!q ||
+      String(l.lotNo ?? '').includes(q) ||
+      (l.deceasedNames || []).join(' ').toLowerCase().includes(q))
+  )
+  const totalBurials = rows.reduce((s, l) => s + Math.max(l.intermentCount || 0, (l.deceasedNames || []).length), 0)
+  const blocksCovered = new Set(rows.map((l) => l.blockId)).size
+
+  const exportCsv = () => downloadCSV(`gravelocator-interments-${blockId}.csv`, rows, [
+    ['Block', (l) => nameOf(l.blockId)],
+    ['Lot No.', (l) => l.lotNo ?? '—'],
+    ['Interred', (l) => (l.deceasedNames || []).join('; ')],
+    ['Burials', (l) => Math.max(l.intermentCount || 0, (l.deceasedNames || []).length)],
+  ])
+
+  return (
+    <>
+      <div className="card no-print rp-filters">
+        <label>Block
+          <select className="filter-select" value={blockId} onChange={(e) => setBlockId(e.target.value)}>
+            <option value="all">All blocks</option>
+            {blocks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+        </label>
+        <input className="filter-input" placeholder="Search lot no. or name of deceased…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <button className="btn btn-ghost btn-sm" onClick={reload}>Refresh</button>
+        <button className="btn btn-primary btn-sm" onClick={exportCsv} disabled={!rows.length}>Export CSV</button>
+      </div>
+
+      {error && <div className="card rp-alert rp-alert-err">Could not load lots: {error.message}</div>}
+
+      <PrintHeader
+        title={`Interment Report — ${blockId === 'all' ? 'All Blocks' : nameOf(blockId)}`}
+        filters={[
+          `Block: ${blockId === 'all' ? 'All' : nameOf(blockId)}`,
+          ...(q ? [`Search: "${query}"`] : []),
+        ]}
+      />
+
+      <div className="rp-stats">
+        <div className="card rp-stat"><span>Lots with interment</span><b>{rows.length}</b></div>
+        <div className="card rp-stat"><span>Total burials</span><b>{totalBurials}</b></div>
+        <div className="card rp-stat"><span>Blocks covered</span><b>{blocksCovered}</b></div>
+      </div>
+
+      <div className="card" style={{ marginTop: 18 }}>
+        <div className="flex justify-between items-center mb-16">
+          <p className="chart-title" style={{ marginBottom: 0 }}>
+            Interment Report{blockId === 'all' ? ' · All Blocks' : ` · ${nameOf(blockId)}`}
+          </p>
+          <span className="rp-total">{rows.length} lot{rows.length === 1 ? '' : 's'} · <b>{totalBurials} burials</b></span>
+        </div>
+        <ReportLoading loading={loading} />
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Block</th><th>Lot No.</th><th>Interred</th><th style={{ textAlign: 'right' }}>Burials</th></tr></thead>
+            <tbody>
+              {!loading && rows.length === 0 && (
+                <tr><td colSpan={4} className="rp-muted" style={{ textAlign: 'center', padding: 24 }}>No interments match these filters.</td></tr>
+              )}
+              {rows.map((l) => (
+                <tr key={l.id}>
+                  <td>{nameOf(l.blockId)}</td>
+                  <td style={{ fontWeight: 700 }}>{l.lotNo ?? '—'}</td>
+                  <td>{(l.deceasedNames || []).join(', ') || '—'}</td>
+                  <td style={{ textAlign: 'right' }}>{Math.max(l.intermentCount || 0, (l.deceasedNames || []).length)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <PrintFooter />
+    </>
+  )
+}
+
+// ── Reservations ──────────────────────────────────────────────────────────────
+// Reservation activity: who reserved which plot, its status, and when —
+// filterable by block, status, and a from/to date range.
+function ReservationsReport() {
+  const { blocks } = useBlocks()
+  const { reservations, loading, error, reload } = useReservations()
+  const [blockId, setBlockId] = useState('all')
+  const [status, setStatus] = useState('all')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [query, setQuery] = useState('')
+
+  const dateOf = (r) => String(r.reservationDate || r.createdAt || '').slice(0, 10)
+  const q = query.trim().toLowerCase()
+  const rows = reservations.filter((r) =>
+    (blockId === 'all' || r.blockId === blockId) &&
+    (status === 'all' || r.status === status) &&
+    (!from || dateOf(r) >= from) &&
+    (!to || dateOf(r) <= to) &&
+    (!q || `${r.applicantName} ${r.blockName} ${r.lotNo}`.toLowerCase().includes(q))
+  )
+  const countOf = (s) => rows.filter((r) => r.status === s).length
+  const valueTotal = rows
+    .filter((r) => ['confirmed', 'completed'].includes(r.status))
+    .reduce((s, r) => s + (Number(r.price) || 0), 0)
+
+  const exportCsv = () => downloadCSV('gravelocator-reservations.csv', rows, [
+    ['Date', dateOf],
+    ['Applicant', (r) => r.applicantName],
+    ['Block', (r) => r.blockName],
+    ['Lot No.', (r) => r.lotNo],
+    ['Status', (r) => RESERVATION_STATUS_META[r.status]?.label || r.status],
+    ['Payment Option', (r) => PAYMENT_OPTION_LABEL[r.paymentOption] || r.paymentOption || ''],
+    ['Price (PHP)', (r) => r.price ?? ''],
+  ])
+
+  return (
+    <>
+      <div className="card no-print rp-filters">
+        <label>Block
+          <select className="filter-select" value={blockId} onChange={(e) => setBlockId(e.target.value)}>
+            <option value="all">All blocks</option>
+            {blocks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+        </label>
+        <label>Status
+          <select className="filter-select" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="all">All statuses</option>
+            {Object.entries(RESERVATION_STATUS_META).map(([key, meta]) => (
+              <option key={key} value={key}>{meta.label}</option>
+            ))}
+          </select>
+        </label>
+        <label>From
+          <input type="date" className="filter-input" style={{ flex: 'none', minWidth: 0 }} value={from} onChange={(e) => setFrom(e.target.value)} />
+        </label>
+        <label>To
+          <input type="date" className="filter-input" style={{ flex: 'none', minWidth: 0 }} value={to} onChange={(e) => setTo(e.target.value)} />
+        </label>
+        <input className="filter-input" placeholder="Search applicant or plot…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <button className="btn btn-ghost btn-sm" onClick={reload}>Refresh</button>
+        <button className="btn btn-primary btn-sm" onClick={exportCsv} disabled={!rows.length}>Export CSV</button>
+      </div>
+
+      {error && <div className="card rp-alert rp-alert-err">Could not load reservations: {error.message}</div>}
+
+      <PrintHeader
+        title="Reservations Report"
+        filters={[
+          `Block: ${blockId === 'all' ? 'All' : (blocks.find((b) => b.id === blockId)?.name || blockId)}`,
+          `Status: ${status === 'all' ? 'All' : (RESERVATION_STATUS_META[status]?.label || status)}`,
+          ...(from || to ? [`Period: ${from || '…'} to ${to || '…'}`] : []),
+          ...(q ? [`Search: "${query}"`] : []),
+        ]}
+      />
+
+      <div className="rp-stats">
+        <div className="card rp-stat"><span>Reservations</span><b>{rows.length}</b></div>
+        <div className="card rp-stat"><span>Pending</span><b>{countOf('pending')}</b></div>
+        <div className="card rp-stat"><span>Confirmed</span><b>{countOf('confirmed')}</b></div>
+        <div className="card rp-stat"><span>Confirmed value</span><b>{peso(valueTotal)}</b></div>
+      </div>
+
+      <div className="card" style={{ marginTop: 18 }}>
+        <div className="flex justify-between items-center mb-16">
+          <p className="chart-title" style={{ marginBottom: 0 }}>
+            Reservations Report{from || to ? ` · ${from || '…'} to ${to || '…'}` : ''}
+          </p>
+          <span className="rp-total">{rows.length} reservation{rows.length === 1 ? '' : 's'}</span>
+        </div>
+        <ReportLoading loading={loading} />
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Applicant</th><th>Plot</th><th>Payment</th><th>Status</th><th style={{ textAlign: 'right' }}>Price</th></tr></thead>
+            <tbody>
+              {!loading && rows.length === 0 && (
+                <tr><td colSpan={6} className="rp-muted" style={{ textAlign: 'center', padding: 24 }}>No reservations match these filters.</td></tr>
+              )}
+              {rows.map((r) => (
+                <tr key={r.id}>
+                  <td>{formatDate(dateOf(r))}</td>
+                  <td style={{ fontWeight: 600 }}>{r.applicantName}</td>
+                  <td>{r.blockName}{r.lotNo != null ? ` · Lot ${r.lotNo}` : ''}</td>
+                  <td>{PAYMENT_OPTION_LABEL[r.paymentOption] || r.paymentOption || '—'}</td>
+                  <td><span className={`badge ${RESERVATION_STATUS_META[r.status]?.badge || ''}`}>{RESERVATION_STATUS_META[r.status]?.label || r.status}</span></td>
+                  <td style={{ textAlign: 'right', fontWeight: 700 }}>{r.price != null ? peso(r.price) : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <PrintFooter />
+    </>
+  )
+}
+
+// ── Income & Payments ──────────────────────────────────────────────────────────
+// Monthly income (from paid payments) + the paid-payments ledger.
+// "Export CSV" opens in Excel; "Print / PDF" uses the browser's print dialog.
+function IncomeReport() {
   const { payments, warnings, loading, error, reload } = usePaidPayments()
 
   const now = new Date()
@@ -246,16 +817,7 @@ export function ReportsPage() {
   }
 
   return (
-    <div className="reports-page">
-      <div className="page-header">
-        <div><h2>Reports & Analytics</h2><p>Monthly income, paid payments, and plot occupancy.</p></div>
-        <div className="no-print" style={{ display: 'flex', gap: 10 }}>
-          <button className="btn btn-ghost" onClick={() => window.print()}>Print / PDF</button>
-          <button className="btn btn-primary" onClick={exportCsv} disabled={!rows.length}>Export CSV (Excel)</button>
-        </div>
-      </div>
-
-      {/* Filters */}
+    <>
       <div className="card no-print rp-filters">
         <label>Year
           <select className="filter-select" value={year} onChange={(e) => setYear(Number(e.target.value))}>
@@ -270,12 +832,21 @@ export function ReportsPage() {
         </label>
         <input className="filter-input" placeholder="Search payer, plot, type…" value={query} onChange={(e) => setQuery(e.target.value)} />
         <button className="btn btn-ghost btn-sm" onClick={reload}>Refresh</button>
+        <button className="btn btn-primary btn-sm" onClick={exportCsv} disabled={!rows.length}>Export CSV</button>
       </div>
 
       {error && <div className="card rp-alert rp-alert-err">Could not load payments: {error.message}</div>}
       {warnings.map((w) => <div key={w} className="card rp-alert">{w}</div>)}
 
-      {/* Summary */}
+      <PrintHeader
+        title={`Income & Payments Report — ${month === 'all' ? year : `${MONTHS[month]} ${year}`}`}
+        filters={[
+          `Year: ${year}`,
+          `Month: ${month === 'all' ? 'All' : MONTHS[month]}`,
+          ...(q ? [`Search: "${query}"`] : []),
+        ]}
+      />
+
       <div className="rp-stats">
         <div className="card rp-stat"><span>Total income · {year}</span><b>{peso(yearTotal)}</b></div>
         <div className="card rp-stat"><span>This month</span><b>{year === thisYear ? peso(thisMonthTotal) : '—'}</b></div>
@@ -339,38 +910,8 @@ export function ReportsPage() {
         </div>
       </div>
 
-      {/* Existing occupancy report */}
-      <div className="card" style={{ marginTop: 18 }}>
-        <p className="chart-title">Plot Occupancy by Block</p>
-        <div className="progress-bar-list">
-          {occupancy.map((b) => (
-            <div key={b.blockId} className="progress-item">
-              <div className="progress-label"><span>{b.name}</span><span style={{ fontWeight: 700, color: 'var(--sage)' }}>{Math.round(b.occupancyRate * 100)}%</span></div>
-              <div className="progress-track"><div className="progress-fill" style={{ width: `${Math.round(b.occupancyRate * 100)}%` }}/></div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="card" style={{ marginTop: 18 }}>
-        <p className="chart-title">Blocks Summary</p>
-        <div className="table-wrap">
-          <table>
-            <thead><tr><th>Block</th><th>Digitized Lots</th><th>Occupied</th><th>Occupancy Rate</th></tr></thead>
-            <tbody>
-              {occupancy.map((b) => (
-                <tr key={b.blockId}>
-                  <td>{b.name}</td>
-                  <td>{b.total}</td>
-                  <td>{b.occupied}</td>
-                  <td>{Math.round(b.occupancyRate * 100)}%</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
+      <PrintFooter />
+    </>
   )
 }
 

@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react'
 import SiteMap from '../components/SiteMap'
-import LotGrid from '../components/LotGrid'
+import BlockPlan from '../components/BlockPlan'
 import PlotImportModal from '../components/PlotImportModal'
 import StatusFilter from '../components/StatusFilter'
-import MapLegend from '../components/MapLegend'
 import { useBlocks, useLots } from '../hooks'
 import { useAdmin } from '../context/AdminContext'
 import { statusMeta, statusLabel, STATUS } from '../config/status'
@@ -105,10 +104,10 @@ export default function PlotsPage() {
               </div>
 
               {block.hasGrid ? (
-                <div style={{ padding: '10px 16px' }}>
+                <div style={{ padding: '10px 16px', display: 'flex', flexDirection: 'column' }}>
                   <StatusFilter value={filter} onChange={setFilter} counts={counts} />
-                  <div className="lg-grid-scroll">
-                    <LotGrid blockId={block.id} cols={block.grid?.cols || 0} filter={filter} onSelectLot={setSelectedLot} />
+                  <div style={{ height: 560, display: 'flex', minHeight: 0 }}>
+                    <BlockPlan block={block} lots={lots} filter={filter} onSelectLot={setSelectedLot} />
                   </div>
                 </div>
               ) : (
@@ -123,8 +122,6 @@ export default function PlotsPage() {
                   </button>
                 </div>
               )}
-
-              <MapLegend compact />
             </>
           )}
         </div>

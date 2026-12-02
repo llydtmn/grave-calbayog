@@ -23,7 +23,7 @@ function isAdminPath(pathname) {
 export default function App() {
   const Dashboard = isAdminPath(window.location.pathname) ? AdminApp : UserApp
   return (
-    <Suspense fallback={<div className="gl-boot"><span className="gl-boot-dot" />Loading GraveLocator…</div>}>
+    <Suspense fallback={<div className="gl-boot"><span className="gl-boot-dot" />Loading Grave Lot Reservation…</div>}>
       <Dashboard />
     </Suspense>
   )

@@ -553,6 +553,101 @@ tbody td { padding: 12px 14px; font-size: 13.5px; color: var(--charcoal); vertic
   border-radius: 6px;
 }
 
+/* ── Block plan (official spreadsheet-style lot sheet, pan + zoom) ── */
+/* Same rendering as the User-Dashboard's BlockPlan — every lot sits in the
+   same cell as the office's MAP-CONTROL workbook. */
+.bp { position: relative; flex: 1; min-height: 0; display: flex; width: 100%; }
+.bp .mv-vp { background: #F4F4F2; }
+.bp-cell { cursor: pointer; }
+.bp-cell:hover .bp-hit { fill: rgba(255,255,255,.28); stroke: #0C4A6E; stroke-width: 1.4; }
+.bp-legend {
+  position: absolute; left: 10px; bottom: 10px; z-index: 5;
+  background: rgba(255,255,255,.96); border: 1px solid var(--lgray);
+  border-radius: 8px; padding: 8px 10px; box-shadow: 0 2px 10px rgba(0,0,0,.18);
+}
+.bp-legend-title { margin: 0 0 4px; font-size: 11px; font-weight: 800; color: var(--charcoal); font-family: var(--ff-b); }
+.bp-legend-row { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--slate); font-family: var(--ff-b); line-height: 1.6; }
+.bp-legend-swatch {
+  width: 12px; height: 12px; border-radius: 3px; border: 1px solid; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 9px; font-weight: 800; color: #5A3A1A; line-height: 1;
+}
+.bp-legend-swatch-off { background-image: linear-gradient(45deg, transparent 44%, #8B9EA0 44%, #8B9EA0 56%, transparent 56%); }
+
+/* ── Map viewport: pan + zoom (.mv-*) ── */
+.mv { position: relative; flex: 1; min-height: 0; display: flex; }
+.mv-vp {
+  position: relative; flex: 1; overflow: hidden;
+  background: linear-gradient(180deg, #e9f2fb 0%, #F1F7FB 55%, var(--cream) 100%);
+  touch-action: none; cursor: grab;
+  display: flex; align-items: center;
+}
+.mv-vp:active { cursor: grabbing; }
+.mv-content {
+  position: absolute; top: 0; left: 0; width: 100%;
+  transform-origin: 0 0; will-change: transform;
+}
+.mv-ctrls {
+  position: absolute; right: 12px; bottom: 14px; z-index: 5;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.mv-btn {
+  width: 42px; height: 42px; border-radius: 12px; border: 1px solid var(--lgray);
+  background: rgba(255,255,255,.95); color: var(--forest); font-size: 22px; font-weight: 700;
+  line-height: 1; display: grid; place-items: center; cursor: pointer;
+  box-shadow: 0 2px 10px rgba(12,74,110,.18); transition: transform .12s ease, background .12s ease;
+}
+.mv-btn:active { transform: scale(.92); background: var(--pgreen); }
+.mv-btn-fit { color: var(--sage); }
+.mv-ctrls-sb { right: 30px; }
+
+/* Mini map: whole-block overview at the top, red frame = part on screen. */
+.mv-mini {
+  position: absolute; top: 8px; right: 12px; z-index: 6;
+  background: rgba(255,255,255,.96); border: 1px solid var(--lgray); border-radius: 8px;
+  padding: 4px; box-shadow: 0 2px 10px rgba(0,0,0,.2);
+}
+.mv-mini-sb { right: 30px; }
+.mv-mini-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 0 2px 3px; font-family: var(--ff-b); font-size: 10px; font-weight: 800; color: var(--charcoal);
+}
+.mv-mini-toggle {
+  width: 16px; height: 16px; padding: 0; border: 1px solid var(--lgray); border-radius: 4px;
+  background: var(--cream); color: var(--forest); font-size: 12px; line-height: 1; cursor: pointer;
+}
+.mv-mini-map {
+  position: relative; overflow: hidden; border-radius: 4px; background: #fff;
+  border: 1px solid #DADDD5; cursor: crosshair; touch-action: none;
+}
+.mv-mini-map > svg { display: block; width: 100%; height: 100%; }
+.mv-mini-view {
+  position: absolute; border: 2px solid #E11D48; background: rgba(225,29,72,.14);
+  border-radius: 2px; pointer-events: none; box-sizing: border-box;
+}
+
+/* Side scrollbar (▲ track ▼) for moving up/down a tall block map. */
+.mv-sb {
+  position: absolute; top: 8px; bottom: 8px; right: 4px; width: 20px; z-index: 6;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.mv-sb-btn {
+  width: 20px; height: 20px; padding: 0; border: 1px solid var(--lgray); border-radius: 6px;
+  background: rgba(255,255,255,.95); color: var(--forest); font-size: 9px; line-height: 1;
+  cursor: pointer; box-shadow: 0 1px 6px rgba(12,74,110,.18);
+}
+.mv-sb-btn:disabled { opacity: .4; cursor: default; }
+.mv-sb-track {
+  position: relative; flex: 1; width: 10px; border-radius: 999px;
+  background: rgba(12,74,110,.14); cursor: pointer; touch-action: none;
+}
+.mv-sb-thumb {
+  position: absolute; left: 0; right: 0; border-radius: 999px;
+  background: var(--forest); opacity: .8; cursor: grab; touch-action: none;
+}
+.mv-sb-thumb:active { cursor: grabbing; opacity: 1; }
+.mv-sb-thumb-full { opacity: .25; cursor: default; }
+
 /* ── Empty (block without a digitized grid) ── */
 .lg-empty {
   display: flex; flex-direction: column; align-items: center;
@@ -684,6 +779,11 @@ tbody td { padding: 12px 14px; font-size: 13.5px; color: var(--charcoal); vertic
 .rp-bar-label { font-size: 11px; font-weight: 600; color: var(--dgray); }
 .rp-method-gcash { background: #DBEAFE; color: #1D4ED8; }
 .rp-method-cash { background: var(--lgray); color: var(--slate); }
+/* Lot-status pill coloured with the map-legend colours (STATUS_META). */
+.rp-lot-status {
+  display: inline-block; padding: 2px 9px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; border: 1px solid; white-space: nowrap;
+}
 
 @media (max-width: 900px) {
   .rp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -691,11 +791,43 @@ tbody td { padding: 12px 14px; font-size: 13.5px; color: var(--charcoal); vertic
   .rp-bar-val { display: none; }
 }
 
-/* Print / Save as PDF: only the report content */
+/* Print / Save as PDF: report letterhead + signature block (screen hides these) */
+.print-header, .print-footer { display: none; }
+
 @media print {
+  @page { margin: 12mm 14mm; }
   .admin-sidebar, .admin-topbar, .no-print { display: none !important; }
   .admin-main { margin: 0 !important; padding: 0 !important; }
-  .reports-page .card { box-shadow: none; break-inside: avoid; }
+  .reports-page .page-header { display: none; }
+
+  /* Letterhead */
+  .print-header { display: block; margin-bottom: 14px; }
+  .ph-top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .ph-park { font-family: var(--ff-d); font-size: 20px; font-weight: 800; color: var(--charcoal); margin: 0; }
+  .ph-sub { font-size: 10px; color: #555; margin: 2px 0 0; }
+  .ph-right { text-align: right; }
+  .ph-title { font-size: 15px; font-weight: 800; text-transform: uppercase; letter-spacing: .6px; color: var(--charcoal); margin: 12px 0 4px; }
+  .ph-filters { font-size: 10.5px; color: #444; margin: 0; }
+  .ph-rule { border: none; border-top: 2px solid var(--sage); margin: 8px 0 0; }
+
+  /* Cards & tables — let long tables paginate, repeat <thead> per page */
+  .reports-page .card { box-shadow: none; border: 1px solid #cfd6cf; }
+  .rp-stat { break-inside: avoid; }
+  .rp-chart, .progress-bar-list { break-inside: avoid; }
+  .reports-page .table-wrap { overflow: visible !important; }
+  .reports-page thead { display: table-header-group; }
+  .reports-page tr { break-inside: avoid; }
+  .reports-page table { font-size: 10.5px; }
+  .reports-page th, .reports-page td { padding: 4px 8px !important; }
+
+  /* Signature block at the end of the report */
+  .print-footer { display: block; margin-top: 34px; break-inside: avoid; }
+  .ph-cert { text-align: center; font-size: 10px; color: #666; letter-spacing: 1px; margin-bottom: 30px; }
+  .ph-sign-row { display: flex; gap: 48px; }
+  .ph-sign { flex: 1; text-align: center; }
+  .ph-sign .ph-line { border-top: 1px solid #333; margin-bottom: 4px; }
+  .ph-sign span { font-size: 11px; font-weight: 700; }
+  .ph-sign small { display: block; font-size: 9px; color: #777; }
 }
 /* ── User Management: real activity status ─────────────────────────────────── */
 .badge-online { background: #DBEAFE; color: #1D4ED8; display: inline-flex; align-items: center; gap: 5px; }

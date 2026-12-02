@@ -15,7 +15,7 @@ export function SplashScreen({ onDone }) {
           <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
         </svg>
       </div>
-      <p className="splash-title">GraveLocator</p>
+      <p className="splash-title">Grave Lot Reservation</p>
       <p className="splash-sub">Cemetery Plot Finder · Calbayog City</p>
       <div className="splash-dots" style={{ position:'absolute', bottom:60 }}>
         {['#38BDF8','rgba(255,255,255,.4)','rgba(255,255,255,.4)'].map((c,i) => (
@@ -171,7 +171,7 @@ export function LoginScreen({ onLogin }) {
           <svg width="28" height="28" viewBox="0 0 24 24" fill="#38BDF8">
             <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
           </svg>
-          <h1>GraveLocator</h1>
+          <h1>Grave Lot Reservation</h1>
         </div>
         <p>Calbayog City Cemetery Portal</p>
       </div>
@@ -192,7 +192,7 @@ export function LoginScreen({ onLogin }) {
           <svg width="28" height="28" viewBox="0 0 24 24" fill="#38BDF8">
             <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
           </svg>
-          <h1>GraveLocator</h1>
+          <h1>Grave Lot Reservation</h1>
         </div>
         <p>Calbayog City Cemetery Portal</p>
       </div>
@@ -307,7 +307,7 @@ export function MapIntroScreen({ onDone }) {
           </svg>
         </div>
         <div>
-          <p className="pm-intro-title">GraveLocator</p>
+          <p className="pm-intro-title">Grave Lot Reservation</p>
           <p className="pm-intro-sub">Calbayog Memorial Park · Brgy. Rawis</p>
         </div>
       </div>

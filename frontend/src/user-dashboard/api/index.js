@@ -25,6 +25,10 @@ function blockFromRow(row) {
     label: { x: row.label_x, y: row.label_y }, hotspot: row.hotspot,
     // GPS pin: use DB lat/lng columns if present, else fall back to the seed.
     coords: row.lat != null && row.lng != null ? [row.lat, row.lng] : getBlockById(row.id)?.coords,
+    // Real-map lot-grid tuning (bearing/lotW/lotH/gap) isn't in the DB schema
+    // yet — always comes from the local seed.
+    bearing: getBlockById(row.id)?.bearing, lotW: getBlockById(row.id)?.lotW,
+    lotH: getBlockById(row.id)?.lotH, gap: getBlockById(row.id)?.gap,
   }
 }
 function lotFromRow(row) {

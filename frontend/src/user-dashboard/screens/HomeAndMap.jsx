@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import BottomNav from '../components/BottomNav'
-import LotGrid from '../components/LotGrid'
-import MapLegend from '../components/MapLegend'
+import BlockPlan from '../components/BlockPlan'
 import StatusFilter from '../components/StatusFilter'
 import SiteMap from '../components/SiteMap'
 import MapPreview from '../components/MapPreview'
@@ -218,10 +217,7 @@ export function MapScreen({ onNavigate, onBack, routeBlockId }) {
         {view.hasGrid ? (
           <div className="pm-zoom" style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
             <StatusFilter value={filter} onChange={setFilter} counts={counts} />
-            <div className="lg-grid-scroll">
-              <LotGrid blockId={view.id} cols={view.grid?.cols} filter={filter} onSelectLot={openLot} />
-            </div>
-            <MapLegend compact />
+            <BlockPlan block={view} lots={lots} filter={filter} onSelectLot={openLot} />
           </div>
         ) : (
           <div className="lg-empty">

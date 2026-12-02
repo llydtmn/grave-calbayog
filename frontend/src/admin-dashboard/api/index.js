@@ -50,6 +50,10 @@ function blockFromRow(row) {
     label: { x: row.label_x, y: row.label_y }, hotspot: row.hotspot,
     // GPS pin: use DB lat/lng columns if present, else fall back to the seed.
     coords: row.lat != null && row.lng != null ? [row.lat, row.lng] : getBlockById(row.id)?.coords,
+    // Real-map lot-grid tuning (bearing/lotW/lotH/gap) isn't in the DB schema
+    // yet — always comes from the local seed.
+    bearing: getBlockById(row.id)?.bearing, lotW: getBlockById(row.id)?.lotW,
+    lotH: getBlockById(row.id)?.lotH, gap: getBlockById(row.id)?.gap,
   }
 }
 function lotFromRow(row) {
@@ -93,6 +97,18 @@ export async function getLots(blockId) {
     return data.map(lotFromRow)
   }
   return local(() => getLotsForBlock(blockId))
+}
+
+// Every lot across every block — the Reports page's inventory, occupancy and
+// interment reports read this once instead of firing one query per block.
+export async function getAllLots() {
+  if (USE_REMOTE) {
+    const { data, error } = await supabase
+      .from('lots').select('*').order('block_id').order('lot_no')
+    if (error) throw error
+    return data.map(lotFromRow)
+  }
+  return local(() => BLOCKS.flatMap((b) => getLotsForBlock(b.id)))
 }
 
 export async function getLot(blockId, lotNo) {
